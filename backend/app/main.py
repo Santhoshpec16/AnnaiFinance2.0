@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.api.routes import auth, owners
+from app.api.routes import auth, owners, customers
 from fastapi.middleware.cors import CORSMiddleware
 
 
@@ -9,6 +9,7 @@ app = FastAPI(
     description="Backend API for lending and daily collection management.",
     version="1.0.0"
 )
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -30,6 +31,12 @@ app.include_router(
 # Owner management endpoints
 app.include_router(
     owners.router,
+    prefix="/api"
+)
+
+# Customer management endpoints
+app.include_router(
+    customers.router,
     prefix="/api"
 )
 

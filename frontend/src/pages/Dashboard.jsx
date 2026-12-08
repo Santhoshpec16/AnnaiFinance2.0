@@ -43,7 +43,8 @@ const modules = [
     description: 'Customer and account details',
     icon: Users,
     color: 'text-orange-400',
-    active: false,
+    active: true,
+    path: '/customers',
   },
   {
     title: 'Holidays',
