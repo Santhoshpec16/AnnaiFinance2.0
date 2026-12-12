@@ -1,11 +1,10 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { AuthContext } from './AuthContext'
 import {
   loginOwner,
   getCurrentOwner,
   setupOwner,
 } from '../api/auth'
-
-const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
   const [owner, setOwner] = useState(null)
@@ -75,15 +74,4 @@ export function AuthProvider({ children }) {
       {children}
     </AuthContext.Provider>
   )
-}
-
-// Custom hook
-export function useAuth() {
-  const context = useContext(AuthContext)
-
-  if (!context) {
-    throw new Error('useAuth must be used inside AuthProvider')
-  }
-
-  return context
 }

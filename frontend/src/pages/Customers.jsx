@@ -102,12 +102,9 @@ function CustomerModal({
   onSubmit,
   loading,
 }) {
-  const [form, setForm] = useState(EMPTY_FORM)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
+  const [form, setForm] = useState(() => {
     if (mode === 'edit' && customer) {
-      setForm({
+      return {
         full_name: customer.full_name || '',
         mobile_number: customer.mobile_number || '',
         alternate_mobile: customer.alternate_mobile || '',
@@ -115,11 +112,13 @@ function CustomerModal({
         area: customer.area || '',
         reference_person: customer.reference_person || '',
         notes: customer.notes || '',
-      })
-    } else {
-      setForm(EMPTY_FORM)
+      }
     }
-  }, [mode, customer])
+
+    return { ...EMPTY_FORM }
+  })
+
+  const [error, setError] = useState('')
 
   const handleChange = (event) => {
     const { name, value } = event.target
@@ -428,7 +427,32 @@ export default function Customers() {
   }
 
   useEffect(() => {
-    loadCustomers()
+    let isMounted = true
+
+    getCustomers()
+      .then((response) => {
+        const data = Array.isArray(response)
+          ? response
+          : response?.items || response?.customers || []
+
+        if (isMounted) {
+          setCustomers(data)
+        }
+      })
+      .catch((error) => {
+        if (isMounted) {
+          setPageError(getErrorMessage(error))
+        }
+      })
+      .finally(() => {
+        if (isMounted) {
+          setLoading(false)
+        }
+      })
+
+    return () => {
+      isMounted = false
+    }
   }, [])
 
   const summary = useMemo(() => ({
@@ -492,8 +516,6 @@ export default function Customers() {
 
       closeModal()
       await loadCustomers()
-    } catch (error) {
-      throw error
     } finally {
       setSaving(false)
     }
@@ -780,6 +802,7 @@ export default function Customers() {
       {/* Modals */}
       {modalMode && (
         <CustomerModal
+          key={`${modalMode}-${selectedCustomer?.id || 'new'}`}
           mode={modalMode}
           customer={selectedCustomer}
           onClose={closeModal}

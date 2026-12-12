@@ -8,7 +8,7 @@ import {
   Mail,
   LockKeyhole,
 } from 'lucide-react'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 
 function Setup() {
   const navigate = useNavigate()

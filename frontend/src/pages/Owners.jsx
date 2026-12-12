@@ -17,7 +17,7 @@ import {
   RefreshCw,
 } from 'lucide-react'
 
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import {
   getOwners,
   createOwner,
@@ -63,9 +63,36 @@ function Owners() {
     }
   }
 
+  // useEffect(() => {
+  //   fetchOwners()
+  // }, [])
   useEffect(() => {
-    fetchOwners()
-  }, [])
+  let isMounted = true
+
+  getOwners()
+    .then((data) => {
+      if (isMounted) {
+        setOwners(data)
+      }
+    })
+    .catch((err) => {
+      if (isMounted) {
+        setError(
+          err.response?.data?.detail ||
+          'Unable to load owners. Please try again.'
+        )
+      }
+    })
+    .finally(() => {
+      if (isMounted) {
+        setLoading(false)
+      }
+    })
+
+  return () => {
+    isMounted = false
+  }
+}, [])
 
   // Handle form input
   const handleChange = (event) => {

@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 
-import { AuthProvider, useAuth } from './context/AuthContext'
+import { AuthProvider } from './context/AuthProvider'
+import { useAuth } from './context/useAuth'
 import ProtectedRoute from './routes/ProtectedRoute'
 
 import Login from './pages/Login'
@@ -8,6 +9,7 @@ import Setup from './pages/Setup'
 import Dashboard from './pages/Dashboard'
 import Owners from './pages/Owners'
 import Customers from './pages/Customers'
+import Accounts from './pages/Accounts'
 
 function AppRoutes() {
   const { isAuthenticated } = useAuth()
@@ -33,6 +35,7 @@ function AppRoutes() {
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/owners" element={<Owners />} />
         <Route path="/customers" element={<Customers />} />
+        <Route path="/accounts" element={<Accounts />} />
       </Route>
 
       {/* Fallback route */}

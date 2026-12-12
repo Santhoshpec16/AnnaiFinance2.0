@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.api.routes import auth, owners, customers
+from app.api.routes import auth, owners, customers, accounts
 from fastapi.middleware.cors import CORSMiddleware
 
 
@@ -37,6 +37,12 @@ app.include_router(
 # Customer management endpoints
 app.include_router(
     customers.router,
+    prefix="/api"
+)
+
+# Account management endpoints
+app.include_router(
+    accounts.router,
     prefix="/api"
 )
 

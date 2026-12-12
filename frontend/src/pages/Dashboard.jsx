@@ -12,9 +12,10 @@ import {
   Menu,
   X,
   LockKeyhole,
+  Layers,
 } from 'lucide-react'
 import { useState } from 'react'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 
 const modules = [
   {
@@ -45,6 +46,14 @@ const modules = [
     color: 'text-orange-400',
     active: true,
     path: '/customers',
+  },
+  {
+    title: 'Accounts',
+    description: 'Manage customer lending accounts',
+    icon: Layers,
+    color: 'text-indigo-400',
+    active: true,
+    path: '/accounts',
   },
   {
     title: 'Holidays',
@@ -268,7 +277,7 @@ function Dashboard() {
             </div>
 
             <span className="text-xs text-slate-500 bg-slate-900 border border-slate-800 rounded-lg px-3 py-2">
-              8 Modules
+              9 Modules
             </span>
           </div>
 

@@ -55,7 +55,7 @@ class LoanCycle(Base):
             name="ck_loan_cycles_duration"
         ),
         CheckConstraint(
-            "interest_rate >= 0",
+            "interest_rate BETWEEN 0 AND 100",
             name="ck_loan_cycles_interest_rate"
         ),
         CheckConstraint(
