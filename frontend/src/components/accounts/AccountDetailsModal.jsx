@@ -25,6 +25,10 @@ import { Modal, StatusBadge } from './Modal'
 import LoanCycleHistory from './LoanCycleHistory'
 import ClosureRenewalSection from './ClosureRenewalSection'
 
+function formatDaysValue(value) {
+  return value !== null && value !== undefined ? `${value} days` : '—'
+}
+
 function DetailItem({ label, value, mono = false }) {
   return (
     <div className="rounded-xl border border-slate-800 bg-slate-950 p-3.5">
@@ -575,21 +579,67 @@ export default function AccountDetailsModal({
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                       <DetailItem
                         label="Duration"
-                        value={`${financialSummary.duration_days} days`}
+                        value={formatDaysValue(financialSummary.duration_days)}
+                      />
+                      <DetailItem
+                        label="Actual elapsed days"
+                        value={formatDaysValue(
+                          financialSummary.actual_elapsed_days,
+                        )}
                       />
                       <DetailItem
                         label="Actual remaining days"
-                        value={`${financialSummary.actual_remaining_days} days`}
+                        value={formatDaysValue(
+                          financialSummary.actual_remaining_days,
+                        )}
                       />
                       <DetailItem
+                        label="Days beyond duration"
+                        value={formatDaysValue(
+                          financialSummary.days_beyond_duration,
+                        )}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                      <DetailItem
                         label="Amount-wise remaining days"
-                        value={`${formatNumber(
-                          financialSummary.amount_wise_remaining_days,
-                          2,
-                        )} days`}
+                        value={
+                          financialSummary.amount_wise_remaining_days !== null &&
+                          financialSummary.amount_wise_remaining_days !==
+                            undefined
+                            ? `${formatNumber(
+                                financialSummary.amount_wise_remaining_days,
+                                2,
+                              )} days`
+                            : '—'
+                        }
+                      />
+                      <DetailItem
+                        label="Total leave days"
+                        value={formatDaysValue(financialSummary.total_leave_days)}
+                      />
+                      <DetailItem
+                        label="Actual completion date"
+                        value={
+                          financialSummary.actual_completion_date
+                            ? formatDate(financialSummary.actual_completion_date)
+                            : 'Not completed yet'
+                        }
+                      />
+                      <DetailItem
+                        label="Actual repayment duration"
+                        value={
+                          financialSummary.actual_repayment_duration_days !==
+                            null &&
+                          financialSummary.actual_repayment_duration_days !==
+                            undefined
+                            ? `${financialSummary.actual_repayment_duration_days} days`
+                            : 'In progress'
+                        }
                       />
                     </div>
 

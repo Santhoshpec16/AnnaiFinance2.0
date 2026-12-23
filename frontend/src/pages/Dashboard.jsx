@@ -30,7 +30,8 @@ const modules = [
     description: 'Record daily customer payments',
     icon: Wallet,
     color: 'text-emerald-400',
-    active: false,
+    active: true,
+    path: '/collections',
   },
   {
     title: 'Lending',

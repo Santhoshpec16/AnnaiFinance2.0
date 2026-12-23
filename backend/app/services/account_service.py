@@ -16,6 +16,7 @@ from app.schemas.account import (
     AccountDetailsResponse,
     AccountCustomerSummary,
     AccountFinancialSummary,
+    LoanCycleHistoricalSummary,
     LoanCycleHistoryItem,
     ClosureSummary,
 )
@@ -34,6 +35,11 @@ from app.schemas.loan_cycle import (
 from app.services.loan_cycle_service import (
     verify_account_closure,
     process_account_closure,
+)
+from app.services.collection_financial_service import (
+    get_effective_total_collected,
+    get_effective_leave_days,
+    get_actual_completion_date,
 )
 
 
@@ -367,6 +373,137 @@ def update_account(
 # 6. GET COMPLETE ACCOUNT DETAILS
 # --------------------------------------------------
 
+def _compute_cycle_core_metrics(
+    db: Session,
+    cycle: LoanCycle,
+) -> dict:
+    """
+    Compute correction-aware financial metrics for a single LoanCycle.
+    """
+
+    total_collected = get_effective_total_collected(
+        db,
+        cycle.id,
+    )
+
+    principal = Decimal(
+        str(cycle.principal_amount)
+    ).quantize(Decimal("0.01"))
+
+    daily_collection = Decimal(
+        str(cycle.daily_collection_amount)
+    ).quantize(Decimal("0.01"))
+
+    outstanding = (
+        principal - total_collected
+    ).quantize(Decimal("0.01"))
+
+    # Validate financial data integrity.
+    if total_collected < Decimal("0.00"):
+        raise RuntimeError(
+            "Financial data integrity error: "
+            "total collected cannot be negative."
+        )
+
+    if total_collected > principal:
+        raise RuntimeError(
+            "Financial data integrity error: "
+            "total collected exceeds loan principal."
+        )
+
+    if daily_collection <= Decimal("0.00"):
+        raise RuntimeError(
+            "Financial data integrity error: "
+            "daily collection must be greater than zero."
+        )
+
+    total_leave_days = get_effective_leave_days(
+        db,
+        cycle.id,
+    )
+
+    actual_completion_date = get_actual_completion_date(
+        db,
+        cycle.id,
+        principal,
+    )
+
+    actual_repayment_duration_days = (
+        (actual_completion_date - cycle.disbursement_date).days
+        if actual_completion_date is not None
+        else None
+    )
+
+    return {
+        "principal": principal,
+        "daily_collection": daily_collection,
+        "total_collected": total_collected,
+        "outstanding": outstanding,
+        "total_leave_days": total_leave_days,
+        "actual_completion_date": actual_completion_date,
+        "actual_repayment_duration_days": (
+            actual_repayment_duration_days
+        ),
+    }
+
+
+def _build_cycle_historical_summary(
+    cycle: LoanCycle,
+    closure: Closure | None,
+    core: dict,
+    reference_today: date,
+) -> LoanCycleHistoricalSummary:
+    """
+    Build historical/reference financial metrics for a LoanCycle.
+
+    Historical CLOSED cycles never use today's date as completion
+    or elapsed span; they derive elapsed days from actual_completion_date
+    or fall back to closure.closure_date when closed incomplete.
+    """
+
+    if cycle.status == "ACTIVE":
+        elapsed_days = (
+            reference_today - cycle.disbursement_date
+        ).days
+        days_beyond_duration = max(
+            0,
+            elapsed_days - cycle.duration_days,
+        )
+    elif core["actual_completion_date"] is not None:
+        elapsed_days = core["actual_repayment_duration_days"]
+        days_beyond_duration = max(
+            0,
+            elapsed_days - cycle.duration_days,
+        )
+    elif closure is not None:
+        elapsed_days = (
+            closure.closure_date - cycle.disbursement_date
+        ).days
+        days_beyond_duration = max(
+            0,
+            elapsed_days - cycle.duration_days,
+        )
+    else:
+        elapsed_days = None
+        days_beyond_duration = None
+
+    return LoanCycleHistoricalSummary(
+        principal_amount=core["principal"],
+        daily_collection_amount=core["daily_collection"],
+        duration_days=cycle.duration_days,
+        disbursement_date=cycle.disbursement_date,
+        total_collected=core["total_collected"],
+        outstanding_principal=core["outstanding"],
+        actual_elapsed_days=elapsed_days,
+        days_beyond_duration=days_beyond_duration,
+        total_leave_days=core["total_leave_days"],
+        actual_completion_date=core["actual_completion_date"],
+        actual_repayment_duration_days=(
+            core["actual_repayment_duration_days"]
+        ),
+    )
+
+
 def get_account_details(
     db: Session,
     account_id: UUID,
@@ -425,10 +562,12 @@ def get_account_details(
         }
 
     # --------------------------------------------------
-    # STEP 5: Build LoanCycle history
+    # STEP 5: Build LoanCycle history & per-cycle metrics
     # --------------------------------------------------
 
+    reference_today = date.today()
     loan_cycle_history = []
+    core_metrics_by_cycle = {}
 
     for cycle in loan_cycles:
 
@@ -440,10 +579,21 @@ def get_account_details(
             else None
         )
 
+        core = _compute_cycle_core_metrics(db, cycle)
+        core_metrics_by_cycle[cycle.id] = core
+
+        historical_summary = _build_cycle_historical_summary(
+            cycle=cycle,
+            closure=closure,
+            core=core,
+            reference_today=reference_today,
+        )
+
         loan_cycle_history.append(
             LoanCycleHistoryItem(
                 loan_cycle=cycle,
                 closure=closure_summary,
+                financial_summary=historical_summary,
             )
         )
 
@@ -468,64 +618,28 @@ def get_account_details(
 
     if current_cycle is not None:
 
-        total_collected = db.scalar(
-            select(
-                func.coalesce(
-                    func.sum(CollectionTransaction.amount),
-                    0
-                )
-            ).where(
-                CollectionTransaction.loan_cycle_id
-                == current_cycle.id
-            )
-        )
-
-        total_collected = Decimal(
-            str(total_collected or 0)
-        ).quantize(Decimal("0.01"))
-
-        principal = Decimal(
-            str(current_cycle.principal_amount)
-        ).quantize(Decimal("0.01"))
-
-        daily_collection = Decimal(
-            str(current_cycle.daily_collection_amount)
-        ).quantize(Decimal("0.01"))
-
-        outstanding = (
-            principal - total_collected
-        ).quantize(Decimal("0.01"))
-
-
-        # Validate financial data integrity.
-        if total_collected < Decimal("0.00"):
-            raise RuntimeError(
-                "Financial data integrity error: "
-                "total collected cannot be negative."
-            )
-
-        if total_collected > principal:
-            raise RuntimeError(
-                "Financial data integrity error: "
-                "total collected exceeds loan principal."
-            )
-
-        if daily_collection <= Decimal("0.00"):
-            raise RuntimeError(
-                "Financial data integrity error: "
-                "daily collection must be greater than zero."
-            )
+        core = core_metrics_by_cycle[current_cycle.id]
+        principal = core["principal"]
+        daily_collection = core["daily_collection"]
+        total_collected = core["total_collected"]
+        outstanding = core["outstanding"]
 
         # --------------------------------------------------
         # STEP 8: Calculate repayment progress
         # --------------------------------------------------
 
-        elapsed_days = (
-            date.today() - current_cycle.disbursement_date
+        actual_elapsed_days = (
+            reference_today - current_cycle.disbursement_date
         ).days
 
-        actual_remaining_days = (
-            current_cycle.duration_days - elapsed_days
+        actual_remaining_days = max(
+            0,
+            current_cycle.duration_days - actual_elapsed_days,
+        )
+
+        days_beyond_duration = max(
+            0,
+            actual_elapsed_days - current_cycle.duration_days,
         )
 
         amount_wise_remaining_days = (
@@ -552,12 +666,21 @@ def get_account_details(
             total_collected=total_collected,
             outstanding_principal=outstanding,
             duration_days=current_cycle.duration_days,
+
+            actual_elapsed_days=actual_elapsed_days,
             actual_remaining_days=actual_remaining_days,
-            amount_wise_remaining_days=(
-                amount_wise_remaining_days
-            ),
+            days_beyond_duration=days_beyond_duration,
+
+            amount_wise_remaining_days=amount_wise_remaining_days,
             progress_difference_days=progress_difference,
             progress_status=progress_status,
+
+            total_leave_days=core["total_leave_days"],
+
+            actual_completion_date=core["actual_completion_date"],
+            actual_repayment_duration_days=(
+                core["actual_repayment_duration_days"]
+            ),
         )
 
     # --------------------------------------------------

@@ -13,6 +13,10 @@ from app.models.collection_transaction import CollectionTransaction
 from app.schemas.loan_cycle import LoanCycleRenewalCreate
 from app.services.audit_service import add_audit_log
 
+from app.services.collection_financial_service import (
+    get_effective_total_collected,
+)
+
 
 # ==================================================
 # 1. COMMON VALIDATION
@@ -51,20 +55,10 @@ def _lock_and_validate_active_cycle(
     if active_cycle is None:
         raise ValueError("No active LoanCycle found.")
 
-    total_collected = db.scalar(
-        select(
-            func.coalesce(
-                func.sum(CollectionTransaction.amount),
-                Decimal("0.00"),
-            )
-        ).where(
-            CollectionTransaction.loan_cycle_id == active_cycle.id
-        )
+    total_collected = get_effective_total_collected(
+        db,
+        active_cycle.id,
     )
-
-    total_collected = Decimal(
-        str(total_collected or 0)
-    ).quantize(Decimal("0.01"))
 
     principal = Decimal(
         str(active_cycle.principal_amount)
@@ -147,20 +141,10 @@ def verify_account_closure(
     # STEP 3: Calculate outstanding principal
     # ------------------------------------------
 
-    total_collected = db.scalar(
-        select(
-            func.coalesce(
-                func.sum(CollectionTransaction.amount),
-                Decimal("0.00"),
-            )
-        ).where(
-            CollectionTransaction.loan_cycle_id == active_cycle.id
-        )
+    total_collected = get_effective_total_collected(
+        db,
+        active_cycle.id,
     )
-
-    total_collected = Decimal(
-        str(total_collected or 0)
-    ).quantize(Decimal("0.01"))
 
     principal = Decimal(
         str(active_cycle.principal_amount)

@@ -95,11 +95,36 @@ class AccountFinancialSummary(BaseModel):
     outstanding_principal: Decimal
 
     duration_days: int
+    actual_elapsed_days: int
     actual_remaining_days: int
+    days_beyond_duration: int
+    total_leave_days: int
+
+    actual_completion_date: date | None
+    actual_repayment_duration_days: int | None
     amount_wise_remaining_days: Decimal
 
     progress_difference_days: Decimal
     progress_status: Literal["AHEAD", "ON_TRACK", "BEHIND"]
+
+
+class LoanCycleHistoricalSummary(BaseModel):
+    """Correction-aware financial metrics for a LoanCycle in history."""
+
+    principal_amount: Decimal
+    daily_collection_amount: Decimal
+    duration_days: int
+    disbursement_date: date
+
+    total_collected: Decimal
+    outstanding_principal: Decimal
+
+    actual_elapsed_days: int | None
+    days_beyond_duration: int | None
+    total_leave_days: int
+
+    actual_completion_date: date | None
+    actual_repayment_duration_days: int | None
 
 
 class ClosureSummary(BaseModel):
@@ -117,6 +142,7 @@ class LoanCycleHistoryItem(BaseModel):
 
     loan_cycle: LoanCycleResponse
     closure: ClosureSummary | None = None
+    financial_summary: LoanCycleHistoricalSummary | None = None
 
 
 class AccountDetailsResponse(BaseModel):

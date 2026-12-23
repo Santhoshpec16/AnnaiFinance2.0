@@ -18,3 +18,11 @@ dist/
 
 # OS
 .DS_Store
+
+# AnnaiFinance local reference and temporary files
+collection_BRS.odt
+commands.txt
+.~lock.collection_BRS.odt#
+
+# Test logs
+backend/tests/test-logs/

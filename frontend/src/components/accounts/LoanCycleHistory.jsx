@@ -1,12 +1,24 @@
-import { CalendarDays, History } from 'lucide-react'
+import { useState } from 'react'
+import { CalendarDays, ChevronDown, ChevronUp, History } from 'lucide-react'
 
 import { formatDate, formatINR } from '../../utils/accounts'
 import { StatusBadge } from './Modal'
+
+const formatDaysValue = (value) =>
+  value !== null && value !== undefined ? `${value} days` : '—'
 
 export default function LoanCycleHistory({
   history = [],
   currentCycleId = null,
 }) {
+  const [expandedCycles, setExpandedCycles] = useState({})
+
+  const toggleCycleMetrics = (cycleId) => {
+    setExpandedCycles((previous) => ({
+      ...previous,
+      [cycleId]: !previous[cycleId],
+    }))
+  }
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between">
@@ -32,6 +44,8 @@ export default function LoanCycleHistory({
               cycle.status === 'ACTIVE' || cycle.id === currentCycleId
 
             const dailyCollection = cycle.daily_collection_amount
+            const historicalSummary = item?.financial_summary || null
+            const isMetricsExpanded = Boolean(expandedCycles[cycle.id])
 
             return (
               <div key={cycle.id} className="relative pl-10">
@@ -157,6 +171,113 @@ export default function LoanCycleHistory({
                           <span className="text-slate-500">Notes: </span>
                           {closure.notes}
                         </p>
+                      )}
+                    </div>
+                  )}
+
+                  {!isActive && historicalSummary && (
+                    <div className="mt-3 border-t border-slate-800/80 pt-2.5">
+                      <button
+                        type="button"
+                        onClick={() => toggleCycleMetrics(cycle.id)}
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-400 transition hover:text-emerald-300"
+                      >
+                        {isMetricsExpanded ? (
+                          <ChevronUp size={14} />
+                        ) : (
+                          <ChevronDown size={14} />
+                        )}
+                        {isMetricsExpanded
+                          ? 'Hide financial metrics'
+                          : 'View financial metrics'}
+                      </button>
+
+                      {isMetricsExpanded && (
+                        <div className="mt-2.5 grid grid-cols-2 gap-2.5 rounded-lg border border-slate-800 bg-slate-900/70 p-3 text-xs sm:grid-cols-3">
+                          <div>
+                            <p className="text-slate-500">Total collected</p>
+                            <p className="mt-0.5 font-semibold text-emerald-300">
+                              {formatINR(historicalSummary.total_collected)}
+                            </p>
+                          </div>
+
+                          <div>
+                            <p className="text-slate-500">
+                              Outstanding balance
+                            </p>
+                            <p
+                              className={`mt-0.5 font-semibold ${
+                                Number(
+                                  historicalSummary.outstanding_principal,
+                                ) > 0
+                                  ? 'text-amber-300'
+                                  : 'text-slate-200'
+                              }`}
+                            >
+                              {formatINR(
+                                historicalSummary.outstanding_principal,
+                              )}
+                            </p>
+                          </div>
+
+                          <div>
+                            <p className="text-slate-500">Total leave days</p>
+                            <p className="mt-0.5 font-semibold text-slate-200">
+                              {formatDaysValue(
+                                historicalSummary.total_leave_days,
+                              )}
+                            </p>
+                          </div>
+
+                          <div>
+                            <p className="text-slate-500">
+                              Cycle elapsed span
+                            </p>
+                            <p className="mt-0.5 font-semibold text-slate-200">
+                              {formatDaysValue(
+                                historicalSummary.actual_elapsed_days,
+                              )}
+                            </p>
+                          </div>
+
+                          <div>
+                            <p className="text-slate-500">
+                              Days beyond duration
+                            </p>
+                            <p className="mt-0.5 font-semibold text-slate-200">
+                              {formatDaysValue(
+                                historicalSummary.days_beyond_duration,
+                              )}
+                            </p>
+                          </div>
+
+                          <div>
+                            <p className="text-slate-500">
+                              Actual completion date
+                            </p>
+                            <p className="mt-0.5 font-semibold text-slate-200">
+                              {historicalSummary.actual_completion_date
+                                ? formatDate(
+                                    historicalSummary.actual_completion_date,
+                                  )
+                                : 'Not completed yet'}
+                            </p>
+                          </div>
+
+                          <div>
+                            <p className="text-slate-500">
+                              Actual repayment duration
+                            </p>
+                            <p className="mt-0.5 font-semibold text-slate-200">
+                              {historicalSummary.actual_repayment_duration_days !==
+                                null &&
+                              historicalSummary.actual_repayment_duration_days !==
+                                undefined
+                                ? `${historicalSummary.actual_repayment_duration_days} days`
+                                : 'Not completed'}
+                            </p>
+                          </div>
+                        </div>
                       )}
                     </div>
                   )}

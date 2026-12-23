@@ -10,6 +10,10 @@ import Dashboard from './pages/Dashboard'
 import Owners from './pages/Owners'
 import Customers from './pages/Customers'
 import Accounts from './pages/Accounts'
+import Collections from './pages/Collections'
+import DailyCollection from './pages/DailyCollection'
+import CollectionHistory from './pages/CollectionHistory'
+import PaymentCorrection from './pages/PaymentCorrection'
 
 function AppRoutes() {
   const { isAuthenticated } = useAuth()
@@ -36,6 +40,10 @@ function AppRoutes() {
         <Route path="/owners" element={<Owners />} />
         <Route path="/customers" element={<Customers />} />
         <Route path="/accounts" element={<Accounts />} />
+        <Route path="/collections" element={<Collections />} />
+        <Route path="/collections/daily" element={<DailyCollection />} />
+        <Route path="/collections/history" element={<CollectionHistory />} />
+        <Route path="/collections/corrections" element={<PaymentCorrection />} />
       </Route>
 
       {/* Fallback route */}
