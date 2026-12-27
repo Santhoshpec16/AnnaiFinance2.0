@@ -1,11 +1,11 @@
 import { useNavigate } from 'react-router-dom'
 import {
-  ArrowLeft,
   ArrowRight,
   History,
   PenLine,
   Wallet,
 } from 'lucide-react'
+import AppLayout from '../components/layout/AppLayout'
 
 const COLLECTION_MODULES = [
   {
@@ -57,42 +57,25 @@ export default function Collections() {
   const navigate = useNavigate()
 
   return (
-    <div className="min-h-screen space-y-6 bg-slate-950 p-4 pb-10 text-white sm:p-6 lg:p-8">
-      {/* Page Header */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <div className="flex items-center gap-2 text-sm text-slate-500">
-            <button
-              type="button"
-              onClick={() => navigate('/dashboard')}
-              className="inline-flex items-center gap-1.5 text-slate-400 transition hover:text-white"
-            >
-              <ArrowLeft size={14} />
-              Dashboard
-            </button>
-            <span>/</span>
-            <span className="text-emerald-400">Collections</span>
+    <AppLayout>
+      <div className="space-y-6">
+        {/* Page Header */}
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-widest text-emerald-400">
+              Collections
+            </p>
+
+            <h1 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">
+              Collections
+            </h1>
+
+            <p className="mt-1 text-sm text-slate-400">
+              Choose a collection workflow to record payments, review history, or
+              manage corrections.
+            </p>
           </div>
-
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">
-            Collections
-          </h1>
-
-          <p className="mt-1 text-sm text-slate-400">
-            Choose a collection workflow to record payments, review history, or
-            manage corrections.
-          </p>
         </div>
-
-        <button
-          type="button"
-          onClick={() => navigate('/dashboard')}
-          className="inline-flex items-center justify-center gap-2 self-start rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-sm font-medium text-slate-200 transition hover:bg-slate-800 hover:text-white sm:self-center"
-        >
-          <ArrowLeft size={16} />
-          Back to Dashboard
-        </button>
-      </div>
 
       {/* Three Collection Module Cards */}
       <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
@@ -141,6 +124,7 @@ export default function Collections() {
           )
         })}
       </div>
-    </div>
+      </div>
+    </AppLayout>
   )
 }

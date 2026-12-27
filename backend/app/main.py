@@ -7,6 +7,8 @@ from app.api.routes import (
     customers,
     accounts,
     collections,
+    dashboard,
+    reports,
 )
 
 
@@ -56,6 +58,18 @@ app.include_router(
 # Collection management endpoints
 app.include_router(
     collections.router,
+    prefix="/api"
+)
+
+# Dashboard endpoints
+app.include_router(
+    dashboard.router,
+    prefix="/api"
+)
+
+# Operational reports endpoints
+app.include_router(
+    reports.router,
     prefix="/api"
 )
 

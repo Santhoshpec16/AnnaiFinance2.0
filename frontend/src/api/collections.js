@@ -45,6 +45,15 @@ export const markCustomerLeave = async (leaveData) => {
   return response.data
 }
 
+// Atomically collect standard daily amounts for all eligible accounts of a customer
+export const completeCustomerCollection = async (customerId, payload) => {
+  const response = await api.post(
+    `/collections/customers/${customerId}/complete-collection`,
+    payload,
+  )
+  return response.data
+}
+
 const buildHistoryParams = (params = {}) => {
   const query = {}
 

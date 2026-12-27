@@ -14,6 +14,13 @@ import Collections from './pages/Collections'
 import DailyCollection from './pages/DailyCollection'
 import CollectionHistory from './pages/CollectionHistory'
 import PaymentCorrection from './pages/PaymentCorrection'
+import Reports from './pages/Reports'
+import DailyCollectionReport from './pages/reports/DailyCollectionReport'
+import ClosureLeaderboardReport from './pages/reports/ClosureLeaderboardReport'
+import DailyLeavesReport from './pages/reports/DailyLeavesReport'
+import LendingRegistryReport from './pages/reports/LendingRegistryReport'
+import PaymentRecordsReport from './pages/reports/PaymentRecordsReport'
+import MonthlyAttendanceReport from './pages/reports/MonthlyAttendanceReport'
 
 function AppRoutes() {
   const { isAuthenticated } = useAuth()
@@ -44,6 +51,13 @@ function AppRoutes() {
         <Route path="/collections/daily" element={<DailyCollection />} />
         <Route path="/collections/history" element={<CollectionHistory />} />
         <Route path="/collections/corrections" element={<PaymentCorrection />} />
+        <Route path="/reports" element={<Reports />} />
+        <Route path="/reports/daily-collection" element={<DailyCollectionReport />} />
+        <Route path="/reports/closure-leaderboard" element={<ClosureLeaderboardReport />} />
+        <Route path="/reports/daily-leaves" element={<DailyLeavesReport />} />
+        <Route path="/reports/lending-registry" element={<LendingRegistryReport />} />
+        <Route path="/reports/payment-records" element={<PaymentRecordsReport />} />
+        <Route path="/reports/monthly-attendance" element={<MonthlyAttendanceReport />} />
       </Route>
 
       {/* Fallback route */}

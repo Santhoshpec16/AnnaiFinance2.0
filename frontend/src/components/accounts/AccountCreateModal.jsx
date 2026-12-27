@@ -194,7 +194,7 @@ export default function AccountCreateModal({ customers, onClose, onCreated }) {
   return (
     <Modal
       title="Create account"
-      subtitle="Create a permanent account and its initial loan cycle."
+      subtitle="Create a customer account and its first loan."
       onClose={() => {
         if (!submitting) onClose()
       }}
@@ -309,7 +309,7 @@ export default function AccountCreateModal({ customers, onClose, onCreated }) {
           <div>
             <h3 className="font-semibold text-white">Initial loan details</h3>
             <p className="mt-1 text-xs text-slate-500">
-              These terms create immutable Loan Cycle 1 for this account.
+              These loan terms cannot be changed after saving.
             </p>
           </div>
 
@@ -398,7 +398,7 @@ export default function AccountCreateModal({ customers, onClose, onCreated }) {
 
             <FormField
               label="Disbursement method"
-              hint="Optional (CASH or UPI)"
+              hint="Optional (Cash or GPay)"
               error={visibleFieldError('disbursement_method')}
             >
               <select
@@ -409,8 +409,8 @@ export default function AccountCreateModal({ customers, onClose, onCreated }) {
                 className={`w-full rounded-xl border bg-slate-900 px-4 py-3 text-sm text-white outline-none transition disabled:opacity-60 ${getInputBorderClass('disbursement_method')}`}
               >
                 <option value="">Not specified</option>
-                <option value="CASH">CASH</option>
-                <option value="UPI">UPI</option>
+                <option value="CASH">Cash</option>
+                <option value="UPI">GPay</option>
               </select>
             </FormField>
           </div>

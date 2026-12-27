@@ -104,7 +104,7 @@ export default function HistoryFilterBar({
           >
             <option value={ALL_PAYMENT_METHODS}>All Methods</option>
             <option value="CASH">Cash</option>
-            <option value="UPI">UPI</option>
+            <option value="UPI">GPay</option>
           </select>
         </div>
       </div>

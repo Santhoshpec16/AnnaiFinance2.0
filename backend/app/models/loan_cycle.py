@@ -100,6 +100,19 @@ class LoanCycle(Base):
             "daily_collection_amount = principal_amount / duration_days",
             name="ck_loan_cycles_daily_calculation"
         ),
+        CheckConstraint(
+            "(reference_year IS NULL) = (reference_number IS NULL)",
+            name="ck_loan_cycles_reference_pair"
+        ),
+        CheckConstraint(
+            "reference_number IS NULL OR reference_number > 0",
+            name="ck_loan_cycles_reference_number_positive"
+        ),
+        UniqueConstraint(
+            "reference_year",
+            "reference_number",
+            name="uq_loan_cycles_reference_year_number"
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -118,6 +131,15 @@ class LoanCycle(Base):
     cycle_number: Mapped[int] = mapped_column(
         Integer,
         nullable=False
+    )
+    reference_year: Mapped[int | None] = mapped_column(
+        Integer,
+        nullable=True
+    )
+
+    reference_number: Mapped[int | None] = mapped_column(
+        Integer,
+        nullable=True
     )
 
     principal_amount: Mapped[Decimal] = mapped_column(

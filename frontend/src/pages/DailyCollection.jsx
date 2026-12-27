@@ -14,6 +14,7 @@ import {
 } from '../api/collections'
 import DailyCustomerList from '../components/collections/DailyCustomerList'
 import DailyCustomerWorkspace from '../components/collections/DailyCustomerWorkspace'
+import AppLayout from '../components/layout/AppLayout'
 import {
   formatINR,
   getCollectionErrorMessage,
@@ -260,7 +261,8 @@ export default function DailyCollection() {
   }
 
   return (
-    <div className="min-h-screen space-y-5 bg-slate-950 p-4 pb-10 text-white sm:p-6 lg:p-8">
+    <AppLayout>
+      <div className="space-y-5">
       {/* Page Header */}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
@@ -382,6 +384,7 @@ export default function DailyCollection() {
           onSelectCustomer={handleSelectCustomer}
         />
       )}
-    </div>
+      </div>
+    </AppLayout>
   )
 }

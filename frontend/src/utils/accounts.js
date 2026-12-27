@@ -44,6 +44,33 @@ export const formatNumber = (value, maximumFractionDigits = 2) => {
   }).format(numericValue)
 }
 
+export const formatReferenceNumber = (referenceYear, referenceNumber) => {
+  if (
+    referenceYear === null ||
+    referenceYear === undefined ||
+    referenceYear === '' ||
+    referenceNumber === null ||
+    referenceNumber === undefined ||
+    referenceNumber === ''
+  ) {
+    return '—'
+  }
+
+  const year = Number(referenceYear)
+  const number = Number(referenceNumber)
+
+  if (
+    !Number.isInteger(year) ||
+    year <= 0 ||
+    !Number.isInteger(number) ||
+    number <= 0
+  ) {
+    return '—'
+  }
+
+  return `${year}/${String(number).padStart(3, '0')}`
+}
+
 export const formatDate = (dateValue) => {
   if (!dateValue) return '—'
 

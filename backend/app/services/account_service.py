@@ -35,13 +35,13 @@ from app.schemas.loan_cycle import (
 from app.services.loan_cycle_service import (
     verify_account_closure,
     process_account_closure,
+    allocate_loan_reference_number,
 )
 from app.services.collection_financial_service import (
     get_effective_total_collected,
     get_effective_leave_days,
     get_actual_completion_date,
 )
-
 
 # --------------------------------------------------
 # 1. CREATE ACCOUNT + INITIAL LOAN CYCLE
@@ -162,6 +162,13 @@ def create_account(
             principal / Decimal(duration)
         ).quantize(Decimal("0.01"))
 
+        reference_year = loan_data.disbursement_date.year
+
+        reference_number = allocate_loan_reference_number(
+            db,
+            reference_year,
+        )
+
         # --------------------------------------------------
         # STEP 5: Create initial loan cycle
         # --------------------------------------------------
@@ -169,6 +176,8 @@ def create_account(
         loan_cycle = LoanCycle(
             account_id=account.id,
             cycle_number=1,
+            reference_year=reference_year,
+            reference_number=reference_number,
 
             principal_amount=principal,
             duration_days=duration,
@@ -221,6 +230,8 @@ def create_account(
             new_values={
                 "account_id": str(account.id),
                 "cycle_number": 1,
+                "reference_year": reference_year,
+                "reference_number": reference_number,
                 "principal_amount": str(principal),
                 "duration_days": duration,
                 "interest_rate": interest_rate,
@@ -694,5 +705,4 @@ def get_account_details(
         financial_summary=financial_summary,
         loan_cycle_history=loan_cycle_history,
     )
-
 

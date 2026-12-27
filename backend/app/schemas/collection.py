@@ -405,3 +405,32 @@ class PaymentToLeaveResponse(BaseModel):
     leave_reason: str | None = None
     corrected_at: datetime
     corrected_by: UUID
+
+
+class CompleteCustomerCollectionCreate(BaseModel):
+    payment_method: Literal["CASH", "UPI"]
+    collection_date: date | None = None
+    idempotency_key: UUID
+
+
+class CompleteCustomerCollectionTransactionItem(BaseModel):
+    id: UUID
+    account_id: UUID
+    account_number: int
+    loan_cycle_id: UUID
+    amount: Decimal
+    payment_method: Literal["CASH", "UPI"]
+
+
+class CompleteCustomerCollectionResponse(BaseModel):
+    batch_id: UUID
+    customer_id: UUID
+    customer_name: str
+    idempotency_key: UUID
+    payment_method: Literal["CASH", "UPI"]
+    collection_date: date
+    accounts_collected: int
+    total_amount: Decimal
+    submitted_by: UUID
+    submitted_at: datetime
+    transactions: list[CompleteCustomerCollectionTransactionItem]

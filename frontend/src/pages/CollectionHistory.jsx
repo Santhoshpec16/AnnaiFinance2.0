@@ -5,6 +5,7 @@ import { ArrowLeft, History, Wallet } from 'lucide-react'
 import CollectionHistoryList from '../components/collections/CollectionHistoryList'
 import HistoryCustomerSelector from '../components/collections/HistoryCustomerSelector'
 import HistoryFilterBar from '../components/collections/HistoryFilterBar'
+import AppLayout from '../components/layout/AppLayout'
 import { getCustomerAccounts } from '../api/accounts'
 import {
   getAccountCollectionHistory,
@@ -457,7 +458,8 @@ export default function CollectionHistory() {
   }, [selectedAccount, selectedCustomer])
 
   return (
-    <div className="min-h-screen space-y-6 bg-slate-950 p-4 pb-10 text-white sm:p-6 lg:p-8">
+    <AppLayout>
+      <div className="space-y-6">
       {/* Page Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
@@ -571,6 +573,7 @@ export default function CollectionHistory() {
           />
         </div>
       )}
-    </div>
+      </div>
+    </AppLayout>
   )
 }

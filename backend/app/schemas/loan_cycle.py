@@ -67,6 +67,9 @@ class LoanCycleResponse(BaseModel):
     account_id: UUID
     cycle_number: int
 
+    reference_year: int | None = None
+    reference_number: int | None = None
+
     principal_amount: Decimal
     duration_days: int
     interest_rate: int
@@ -169,6 +172,9 @@ class AccountClosureResponse(BaseModel):
     new_cycle_id: UUID | None = None
 
     new_cycle_number: int | None = None
+
+    reference_year: int | None = None
+    reference_number: int | None = None
 
     principal_amount: Decimal | None = None
     duration_days: int | None = None

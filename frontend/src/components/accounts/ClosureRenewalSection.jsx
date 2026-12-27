@@ -13,6 +13,7 @@ import { closeOrRenewAccount, verifyAccountClosure } from '../../api/accounts'
 import {
   formatDate,
   formatINR,
+  formatReferenceNumber,
   getErrorMessage,
   getTodayDate,
   validateRenewalForm,
@@ -126,12 +127,18 @@ export default function ClosureRenewalSection({
     setSubmitting(false)
 
     const newCycleLabel = response?.new_cycle_number
-      ? `Loan Cycle #${response.new_cycle_number}`
-      : 'New Loan Cycle'
+      ? `Loan #${response.new_cycle_number}`
+      : 'New loan'
+
+    const formattedRef = formatReferenceNumber(
+      response?.reference_year,
+      response?.reference_number,
+    )
+    const refSuffix = formattedRef !== '—' ? ` Reference No: ${formattedRef}.` : ''
 
     await onCompleted({
       response,
-      message: `${newCycleLabel} created and previous cycle renewed successfully.`,
+      message: `${newCycleLabel} created and previous cycle renewed successfully.${refSuffix}`,
     })
   }
 
@@ -184,7 +191,7 @@ export default function ClosureRenewalSection({
             Closure &amp; renewal eligibility
           </h4>
           <p className="mt-1 text-xs text-slate-500">
-            Verify repayment completion with the backend before closing or renewing this account.
+            Check remaining balance before closing or renewing this account.
           </p>
         </div>
 
@@ -282,7 +289,7 @@ export default function ClosureRenewalSection({
             <div className="space-y-3 border-t border-slate-800 pt-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-medium text-slate-300">
-                  Available backend actions:
+                  Available actions:
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {availableActions.map((action) => (
@@ -314,7 +321,7 @@ export default function ClosureRenewalSection({
                         : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
                     }`}
                   >
-                    Renew loan cycle
+                    Renew loan
                   </button>
                 )}
 
@@ -356,7 +363,7 @@ export default function ClosureRenewalSection({
                   >
                     <div>
                       <h5 className="text-sm font-semibold text-white">
-                        Renew loan cycle (Cycle #{verification.cycle_number + 1})
+                        Renew loan (#{verification.cycle_number + 1})
                       </h5>
                       <p className="mt-1 text-xs text-slate-400">
                         Cycle #{verification.cycle_number} is fully repaid ({formatINR(verification.outstanding_amount)} outstanding). It will be closed as RENEWED and a new active cycle will start with inherited terms.
@@ -380,7 +387,10 @@ export default function ClosureRenewalSection({
                         <div>
                           <p className="text-slate-500">Duration</p>
                           <p className="mt-0.5 font-semibold text-white">
-                            {verification.duration_days} days
+                            {verification.duration_days}{' '}
+                            {Number(verification.duration_days) === 1
+                              ? 'day'
+                              : 'days'}
                           </p>
                         </div>
 
@@ -454,8 +464,8 @@ export default function ClosureRenewalSection({
                           }`}
                         >
                           <option value="">Not specified</option>
-                          <option value="CASH">CASH</option>
-                          <option value="UPI">UPI</option>
+                          <option value="CASH">Cash</option>
+                          <option value="UPI">GPay</option>
                         </select>
                         {renewalFieldErrors.disbursement_method && (
                           <p className="mt-1 text-xs text-rose-400">
@@ -524,7 +534,7 @@ export default function ClosureRenewalSection({
                       <div className="space-y-3 rounded-xl border border-emerald-500/40 bg-slate-950 p-3.5">
                         <div className="text-xs text-slate-300">
                           <p className="font-semibold text-white">
-                            Confirm Loan Cycle Renewal
+                            Confirm Loan Renewal
                           </p>
                           <p className="mt-1">
                             Close Cycle #{verification.cycle_number} as{' '}
@@ -535,7 +545,7 @@ export default function ClosureRenewalSection({
                             <span className="font-semibold text-emerald-300">
                               Cycle #{verification.cycle_number + 1}
                             </span>{' '}
-                            with principal {formatINR(verification.principal_amount)}, duration {verification.duration_days} days, interest {verification.interest_rate}%, disbursed on{' '}
+                            with principal {formatINR(verification.principal_amount)}, duration {verification.duration_days} {Number(verification.duration_days) === 1 ? 'day' : 'days'}, interest {verification.interest_rate}%, disbursed on{' '}
                             <span className="font-medium text-white">
                               {formatDate(renewalForm.disbursement_date)}
                             </span>
@@ -583,7 +593,7 @@ export default function ClosureRenewalSection({
                         Permanent account closure (COMPLETELY_CLOSED)
                       </h5>
                       <p className="mt-1 text-xs text-slate-400">
-                        This permanently closes Account #{account.account_number} and Cycle #{verification.cycle_number}. No active loan cycle will remain.
+                        This permanently closes Account #{account.account_number} and Loan #{verification.cycle_number}. No active loan will remain.
                       </p>
                     </div>
 

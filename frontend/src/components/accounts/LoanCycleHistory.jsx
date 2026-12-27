@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { CalendarDays, ChevronDown, ChevronUp, History } from 'lucide-react'
 
-import { formatDate, formatINR } from '../../utils/accounts'
+import { formatDate, formatINR, formatReferenceNumber } from '../../utils/accounts'
 import { StatusBadge } from './Modal'
 
-const formatDaysValue = (value) =>
-  value !== null && value !== undefined ? `${value} days` : '—'
+const formatDaysValue = (value) => {
+  if (value === null || value === undefined) return '—'
+  return `${value} ${Number(value) === 1 ? 'day' : 'days'}`
+}
 
 export default function LoanCycleHistory({
   history = [],
@@ -24,13 +26,13 @@ export default function LoanCycleHistory({
       <div className="flex items-center justify-between">
         <h4 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
           <History size={14} className="text-slate-400" />
-          Loan cycle history ({history.length})
+          Loan history ({history.length})
         </h4>
       </div>
 
       {history.length === 0 ? (
         <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-5 text-center text-sm text-slate-500">
-          No loan cycles recorded for this account.
+          No loans recorded for this account.
         </div>
       ) : (
         <div className="relative space-y-3 before:absolute before:bottom-4 before:left-4 before:top-4 before:w-px before:bg-slate-800">
@@ -67,14 +69,22 @@ export default function LoanCycleHistory({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-semibold text-white">
-                        Cycle #{cycle.cycle_number}
+                        Loan #{cycle.cycle_number}
+                      </span>
+
+                      <span className="rounded-md border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[11px] font-medium text-slate-300">
+                        Reference No:{' '}
+                        {formatReferenceNumber(
+                          cycle.reference_year,
+                          cycle.reference_number,
+                        )}
                       </span>
 
                       <StatusBadge status={cycle.status} />
 
                       {isActive && (
                         <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
-                          Current active cycle
+                          Current active loan
                         </span>
                       )}
                     </div>
@@ -96,7 +106,7 @@ export default function LoanCycleHistory({
                     <div>
                       <p className="text-slate-500">Duration</p>
                       <p className="mt-0.5 font-semibold text-slate-200">
-                        {cycle.duration_days} days
+                        {formatDaysValue(cycle.duration_days)}
                       </p>
                     </div>
 
@@ -273,7 +283,9 @@ export default function LoanCycleHistory({
                                 null &&
                               historicalSummary.actual_repayment_duration_days !==
                                 undefined
-                                ? `${historicalSummary.actual_repayment_duration_days} days`
+                                ? formatDaysValue(
+                                    historicalSummary.actual_repayment_duration_days,
+                                  )
                                 : 'Not completed'}
                             </p>
                           </div>

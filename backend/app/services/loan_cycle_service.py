@@ -16,7 +16,41 @@ from app.services.audit_service import add_audit_log
 from app.services.collection_financial_service import (
     get_effective_total_collected,
 )
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 
+from app.models.loan_reference_counter import LoanReferenceCounter
+
+def allocate_loan_reference_number(
+    db: Session,
+    reference_year: int,
+) -> int:
+    """
+    Atomically allocate the next annual loan reference number.
+
+    Must run inside the caller's existing transaction.
+    Does not commit or rollback.
+    """
+
+    statement = (
+        pg_insert(LoanReferenceCounter)
+        .values(
+            reference_year=reference_year,
+            last_number=1,
+        )
+        .on_conflict_do_update(
+            index_elements=[
+                LoanReferenceCounter.reference_year
+            ],
+            set_={
+                "last_number": (
+                    LoanReferenceCounter.last_number + 1
+                )
+            },
+        )
+        .returning(LoanReferenceCounter.last_number)
+    )
+
+    return db.scalar(statement)
 
 # ==================================================
 # 1. COMMON VALIDATION
@@ -399,9 +433,18 @@ def process_account_closure(
                 Decimal("0.01")
             )
 
+            reference_year = renewal_data.disbursement_date.year
+
+            reference_number = allocate_loan_reference_number(
+                db,
+                reference_year,
+            )
+
             new_cycle = LoanCycle(
                 account_id=account.id,
                 cycle_number=previous_cycle.cycle_number + 1,
+                reference_year=reference_year,
+                reference_number=reference_number,
 
                 principal_amount=principal,
                 duration_days=duration,
@@ -432,6 +475,8 @@ def process_account_closure(
                     "account_id": str(account.id),
                     "previous_cycle_id": str(previous_cycle.id),
                     "cycle_number": new_cycle.cycle_number,
+                    "reference_year": reference_year,
+                    "reference_number": reference_number,
                     "principal_amount": str(principal),
                     "duration_days": duration,
                     "interest_rate": interest_rate,
@@ -459,6 +504,8 @@ def process_account_closure(
                 "previous_cycle_id": str(previous_cycle.id),
                 "new_cycle_id": str(new_cycle.id),
                 "new_cycle_number": new_cycle.cycle_number,
+                "reference_year": reference_year,
+                "reference_number": reference_number,
                 "principal_amount": str(principal),
                 "duration_days": duration,
                 "interest_rate": interest_rate,

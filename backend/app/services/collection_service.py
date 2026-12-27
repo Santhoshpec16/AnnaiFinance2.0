@@ -18,8 +18,12 @@ from app.models.customer_submission_idempotency import (
 )
 from app.models.daily_account_status import DailyAccountStatus
 
+from app.core.timezone import get_ist_today
 from app.schemas.collection import (
     CollectionBatchCreate,
+    CollectionPaymentCreate,
+    CompleteCustomerCollectionCreate,
+    CompleteCustomerCollectionResponse,
     CustomerCollectionSubmissionCreate,
     CustomerCollectionSubmissionResponse,
 )
@@ -1470,5 +1474,292 @@ def create_customer_submission(
 
     except Exception:
 
+        db.rollback()
+        raise
+
+
+def _canonical_complete_collection_payload(
+    customer_id: UUID,
+    collection_date: date,
+    payment_method: str,
+) -> dict:
+    return {
+        "operation": "COMPLETE_CUSTOMER_COLLECTION",
+        "customer_id": str(customer_id),
+        "collection_date": str(collection_date),
+        "payment_method": payment_method,
+    }
+
+
+def complete_customer_collection(
+    db: Session,
+    *,
+    customer_id: UUID,
+    request_data: CompleteCustomerCollectionCreate,
+    submitted_by: UUID,
+) -> dict:
+    """
+    Atomically collect the standard daily_collection_amount for every eligible
+    active account belonging to a customer using a single payment method.
+
+    Reuses CollectionBatch, CollectionTransaction, DailyAccountStatus,
+    CustomerSubmissionIdempotency, and _record_payments_and_collected_statuses_in_transaction.
+    """
+    target_date = request_data.collection_date or get_ist_today()
+    if target_date > get_ist_today():
+        raise ValueError("Collection date cannot be in the future.")
+
+    requested_payload = _canonical_complete_collection_payload(
+        customer_id=customer_id,
+        collection_date=target_date,
+        payment_method=request_data.payment_method,
+    )
+
+    try:
+        # 1. Idempotency replay / conflict protection
+        existing_idempotency = _get_idempotency_record(
+            db,
+            request_data.idempotency_key,
+        )
+        if existing_idempotency is not None:
+            if existing_idempotency.canonical_payload == requested_payload:
+                return CompleteCustomerCollectionResponse.model_validate(
+                    existing_idempotency.response_data
+                ).model_dump(mode="python")
+            raise ValueError(
+                "Idempotency key has already been used for a different collection."
+            )
+
+        existing_batch = _get_batch_by_idempotency_key(
+            db,
+            request_data.idempotency_key,
+        )
+        if existing_batch is not None:
+            raise ValueError(
+                "Idempotency key has already been used for a different collection."
+            )
+
+        # 2. Lock and validate customer
+        customer = db.scalar(
+            select(Customer)
+            .where(Customer.id == customer_id)
+            .with_for_update()
+        )
+        if customer is None:
+            raise ValueError("Customer not found.")
+        if customer.status != "ACTIVE":
+            raise ValueError("Customer is not active.")
+
+        # 3. Lock active accounts for this customer
+        accounts = list(
+            db.scalars(
+                select(Account)
+                .where(
+                    Account.customer_id == customer_id,
+                    Account.status == "ACTIVE",
+                )
+                .order_by(Account.account_number.asc(), Account.id.asc())
+                .with_for_update()
+            ).all()
+        )
+        if not accounts:
+            raise ValueError(
+                "No eligible accounts available for complete customer collection."
+            )
+
+        account_by_id = {account.id: account for account in accounts}
+        account_ids = list(account_by_id.keys())
+
+        # 4. Lock active LoanCycles eligible for target_date
+        cycles = list(
+            db.scalars(
+                select(LoanCycle)
+                .where(
+                    LoanCycle.account_id.in_(account_ids),
+                    LoanCycle.status == "ACTIVE",
+                    LoanCycle.disbursement_date < target_date,
+                )
+                .order_by(LoanCycle.id.asc())
+                .with_for_update()
+            ).all()
+        )
+        if not cycles:
+            raise ValueError(
+                "No eligible accounts available for complete customer collection."
+            )
+
+        cycle_ids = [cycle.id for cycle in cycles]
+
+        # 5. Lock existing DailyAccountStatus rows on target_date
+        existing_statuses = list(
+            db.scalars(
+                select(DailyAccountStatus)
+                .where(
+                    DailyAccountStatus.loan_cycle_id.in_(cycle_ids),
+                    DailyAccountStatus.collection_date == target_date,
+                )
+                .order_by(DailyAccountStatus.loan_cycle_id.asc())
+                .with_for_update()
+            ).all()
+        )
+        status_map = {
+            status_row.loan_cycle_id: status_row
+            for status_row in existing_statuses
+        }
+
+        # 6. Build payment list strictly from backend daily_collection_amount
+        eligible_cycles: list[LoanCycle] = []
+        payments: list[CollectionPaymentCreate] = []
+        requested_totals: dict[UUID, Decimal] = {}
+
+        for cycle in sorted(
+            cycles,
+            key=lambda c: (
+                account_by_id[c.account_id].account_number,
+                str(c.account_id),
+            ),
+        ):
+            existing_status = status_map.get(cycle.id)
+            if existing_status is not None and existing_status.status in (
+                "LEAVE",
+                "COLLECTED",
+            ):
+                continue
+
+            principal = _money(cycle.principal_amount)
+            total_collected = get_effective_total_collected(db, cycle.id)
+            outstanding = _money(principal - total_collected)
+
+            if outstanding < Decimal("0.00"):
+                raise RuntimeError(
+                    "Financial data integrity error: outstanding balance is negative."
+                )
+            if outstanding == Decimal("0.00"):
+                continue
+
+            daily_amount = _money(cycle.daily_collection_amount)
+            if daily_amount <= Decimal("0.00"):
+                raise RuntimeError(
+                    "Financial data integrity error: daily collection amount must be positive."
+                )
+            if daily_amount > outstanding:
+                acc_num = account_by_id[cycle.account_id].account_number
+                raise ValueError(
+                    f"Standard daily collection exceeds remaining balance for Account #{acc_num}."
+                )
+
+            eligible_cycles.append(cycle)
+            payments.append(
+                CollectionPaymentCreate(
+                    loan_cycle_id=cycle.id,
+                    amount=daily_amount,
+                    payment_method=request_data.payment_method,
+                )
+            )
+            requested_totals[cycle.id] = daily_amount
+
+        if not eligible_cycles:
+            raise ValueError(
+                "No eligible accounts available for complete customer collection."
+            )
+
+        # 7. Create ONE CollectionBatch and record all account transactions atomically
+        batch = CollectionBatch(
+            customer_id=customer_id,
+            idempotency_key=request_data.idempotency_key,
+            submitted_by=submitted_by,
+        )
+        db.add(batch)
+        db.flush()
+
+        _record_payments_and_collected_statuses_in_transaction(
+            db,
+            batch=batch,
+            payments=payments,
+            requested_totals=requested_totals,
+            collection_date=target_date,
+            status_map=status_map,
+            submitted_by=submitted_by,
+        )
+
+        add_audit_log(
+            db,
+            record_type="COLLECTION_BATCH",
+            record_id=batch.id,
+            action="CREATED",
+            modified_by=submitted_by,
+            new_values={
+                "customer_id": str(customer_id),
+                "operation": "COMPLETE_CUSTOMER_COLLECTION",
+                "payment_method": request_data.payment_method,
+                "transaction_count": len(payments),
+                "collection_date": str(target_date),
+            },
+        )
+
+        batch_transactions = list(
+            db.scalars(
+                select(CollectionTransaction)
+                .where(CollectionTransaction.batch_id == batch.id)
+                .order_by(
+                    CollectionTransaction.collected_at.asc(),
+                    CollectionTransaction.id.asc(),
+                )
+            ).all()
+        )
+        cycle_by_id = {c.id: c for c in eligible_cycles}
+
+        tx_items = []
+        total_amount = Decimal("0.00")
+        for tx in batch_transactions:
+            cycle = cycle_by_id[tx.loan_cycle_id]
+            account = account_by_id[cycle.account_id]
+            amount = _money(tx.amount)
+            total_amount += amount
+            tx_items.append(
+                {
+                    "id": tx.id,
+                    "account_id": account.id,
+                    "account_number": account.account_number,
+                    "loan_cycle_id": cycle.id,
+                    "amount": amount,
+                    "payment_method": tx.payment_method,
+                }
+            )
+
+        tx_items.sort(key=lambda item: (item["account_number"], str(item["account_id"])))
+
+        response_model = CompleteCustomerCollectionResponse(
+            batch_id=batch.id,
+            customer_id=customer.id,
+            customer_name=customer.full_name,
+            idempotency_key=request_data.idempotency_key,
+            payment_method=request_data.payment_method,
+            collection_date=target_date,
+            accounts_collected=len(tx_items),
+            total_amount=_money(total_amount),
+            submitted_by=submitted_by,
+            submitted_at=batch.submitted_at,
+            transactions=tx_items,
+        )
+
+        idempotency_record = CustomerSubmissionIdempotency(
+            idempotency_key=request_data.idempotency_key,
+            customer_id=customer_id,
+            canonical_payload=requested_payload,
+            submission_type="PAYMENT_ONLY",
+            batch_id=batch.id,
+            response_data=response_model.model_dump(mode="json"),
+        )
+        db.add(idempotency_record)
+        db.commit()
+
+        return response_model.model_dump(mode="python")
+
+    except IntegrityError:
+        db.rollback()
+        raise
+
+    except Exception:
         db.rollback()
         raise

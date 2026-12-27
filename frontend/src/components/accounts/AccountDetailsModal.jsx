@@ -4,7 +4,7 @@ import {
   AlertTriangle,
   CalendarDays,
   Check,
-  CircleDollarSign,
+  IndianRupee,
   LoaderCircle,
   Pencil,
   RefreshCw,
@@ -18,6 +18,7 @@ import {
   formatDate,
   formatINR,
   formatNumber,
+  formatReferenceNumber,
   getErrorMessage,
   getInitials,
 } from '../../utils/accounts'
@@ -26,7 +27,8 @@ import LoanCycleHistory from './LoanCycleHistory'
 import ClosureRenewalSection from './ClosureRenewalSection'
 
 function formatDaysValue(value) {
-  return value !== null && value !== undefined ? `${value} days` : '—'
+  if (value === null || value === undefined) return '—'
+  return `${value} ${Number(value) === 1 ? 'day' : 'days'}`
 }
 
 function DetailItem({ label, value, mono = false }) {
@@ -94,7 +96,9 @@ function ProgressIndicator({ status, differenceDays }) {
       <div className="sm:text-right">
         <p className="text-xs text-slate-400">Progress difference</p>
         <p className={`mt-0.5 text-base font-bold ${config.textColor}`}>
-          {formattedDiff === '—' ? '—' : `${formattedDiff} days`}
+          {formattedDiff === '—'
+            ? '—'
+            : `${formattedDiff} ${Math.abs(Number(differenceDays)) === 1 ? 'day' : 'days'}`}
         </p>
       </div>
     </div>
@@ -247,7 +251,7 @@ export default function AccountDetailsModal({
   return (
     <Modal
       title="Account details"
-      subtitle="View account information, loan cycle terms, financial progress, and history."
+      subtitle="View account details, loan progress, and history."
       onClose={onClose}
       size="max-w-3xl"
     >
@@ -268,8 +272,7 @@ export default function AccountDetailsModal({
                 {account?.status && <StatusBadge status={account.status} />}
               </div>
               <p className="mt-1 text-xs text-slate-400">
-                Account #{account?.account_number ?? '—'} • UUID:{' '}
-                <span className="font-mono text-slate-500">{account?.id}</span>
+                Account #{account?.account_number ?? '—'}
               </p>
             </div>
           </div>
@@ -383,9 +386,6 @@ export default function AccountDetailsModal({
                     value={customer.alternate_mobile}
                   />
                 )}
-                <div className="sm:col-span-2">
-                  <DetailItem label="Account UUID" value={account?.id} mono />
-                </div>
               </div>
             </section>
 
@@ -474,12 +474,12 @@ export default function AccountDetailsModal({
                   />
                   <div>
                     <p className="text-sm font-semibold text-slate-200">
-                      No active loan cycle
+                      No active loan
                     </p>
                     <p className="mt-1 text-xs text-slate-400">
                       {account?.status === 'CLOSED'
-                        ? 'This account is permanently closed. Review the loan cycle history below for past cycle and closure records.'
-                        : 'There is currently no active loan cycle or financial summary for this account.'}
+                        ? 'This account is permanently closed. Review the loan history below for past loans and closure records.'
+                        : 'There is currently no active loan or financial summary for this account.'}
                     </p>
                   </div>
                 </div>
@@ -490,16 +490,24 @@ export default function AccountDetailsModal({
                 <section className="space-y-3">
                   <div className="flex items-center justify-between">
                     <h4 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                      <CircleDollarSign size={14} className="text-emerald-400" />
-                      Current loan cycle (Cycle #{currentCycle.cycle_number})
+                      <IndianRupee size={14} className="text-emerald-400" />
+                      Current loan (#{currentCycle.cycle_number})
                     </h4>
                     <StatusBadge status={currentCycle.status} />
                   </div>
 
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                     <DetailItem
-                      label="Cycle number"
+                      label="Loan number"
                       value={`#${currentCycle.cycle_number}`}
+                    />
+                    <DetailItem
+                      label="Reference No"
+                      value={formatReferenceNumber(
+                        currentCycle.reference_year,
+                        currentCycle.reference_number,
+                      )}
+                      mono
                     />
                     <DetailItem
                       label="Principal"
@@ -507,7 +515,7 @@ export default function AccountDetailsModal({
                     />
                     <DetailItem
                       label="Duration"
-                      value={`${currentCycle.duration_days} days`}
+                      value={formatDaysValue(currentCycle.duration_days)}
                     />
                     <DetailItem
                       label="Interest rate"
@@ -534,7 +542,7 @@ export default function AccountDetailsModal({
                       value={currentCycle.disbursement_method || 'Not specified'}
                     />
                     <DetailItem
-                      label="Cycle status"
+                      label="Loan status"
                       value={currentCycle.status}
                     />
                   </div>
@@ -614,7 +622,13 @@ export default function AccountDetailsModal({
                             ? `${formatNumber(
                                 financialSummary.amount_wise_remaining_days,
                                 2,
-                              )} days`
+                              )} ${
+                                Number(
+                                  financialSummary.amount_wise_remaining_days,
+                                ) === 1
+                                  ? 'day'
+                                  : 'days'
+                              }`
                             : '—'
                         }
                       />
@@ -637,7 +651,9 @@ export default function AccountDetailsModal({
                             null &&
                           financialSummary.actual_repayment_duration_days !==
                             undefined
-                            ? `${financialSummary.actual_repayment_duration_days} days`
+                            ? formatDaysValue(
+                                financialSummary.actual_repayment_duration_days,
+                              )
                             : 'In progress'
                         }
                       />

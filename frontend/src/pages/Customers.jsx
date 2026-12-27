@@ -24,6 +24,7 @@ import {
   updateCustomer,
   updateCustomerStatus,
 } from '../api/customers'
+import AppLayout from '../components/layout/AppLayout'
 
 const EMPTY_FORM = {
   full_name: '',
@@ -325,8 +326,35 @@ function CustomerModal({
   )
 }
 
-function CustomerDetails({ customer, onClose, onEdit }) {
+function CustomerDetails({
+  customer,
+  onClose,
+  onEdit,
+  onStatusUpdate,
+  updatingStatus,
+  statusError,
+  onClearStatusError,
+}) {
+  const [pendingStatus, setPendingStatus] = useState(customer?.status || 'ACTIVE')
+  const [confirming, setConfirming] = useState(false)
+
   if (!customer) return null
+
+  const hasPendingChange = pendingStatus !== customer.status
+
+  const handleCancelConfirmation = () => {
+    setConfirming(false)
+    setPendingStatus(customer.status)
+    onClearStatusError()
+  }
+
+  const handleConfirm = async () => {
+    if (updatingStatus || !hasPendingChange) return
+    const updated = await onStatusUpdate(customer, pendingStatus)
+    if (updated) {
+      setConfirming(false)
+    }
+  }
 
   const details = [
     ['Full Name', customer.full_name],
@@ -341,8 +369,8 @@ function CustomerDetails({ customer, onClose, onEdit }) {
   ]
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-      <div className="w-full max-w-lg rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4">
+      <div className="my-auto w-full max-w-lg rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-800 p-6">
           <div>
             <h2 className="text-xl font-bold text-white">Customer Details</h2>
@@ -352,8 +380,11 @@ function CustomerDetails({ customer, onClose, onEdit }) {
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
+            disabled={updatingStatus}
+            aria-label="Close customer details"
+            className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white disabled:opacity-50"
           >
             <X size={20} />
           </button>
@@ -378,10 +409,94 @@ function CustomerDetails({ customer, onClose, onEdit }) {
             ))}
           </div>
 
+          {/* Dedicated Customer Status section */}
+          <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-950/70 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Customer Status
+              </p>
+              <StatusBadge status={customer.status} />
+            </div>
+
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+              <select
+                value={pendingStatus}
+                disabled={updatingStatus || confirming}
+                onChange={(event) => {
+                  setPendingStatus(event.target.value)
+                  onClearStatusError()
+                }}
+                aria-label="Select customer status"
+                className="flex-1 rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2.5 text-sm text-white outline-none focus:border-emerald-500 disabled:opacity-60"
+              >
+                {STATUS_OPTIONS.map((status) => (
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
+                ))}
+              </select>
+
+              {!confirming && (
+                <button
+                  type="button"
+                  disabled={!hasPendingChange || updatingStatus}
+                  onClick={() => {
+                    onClearStatusError()
+                    setConfirming(true)
+                  }}
+                  className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-sm font-semibold text-amber-300 transition hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Update Status
+                </button>
+              )}
+            </div>
+
+            {statusError && (
+              <div className="flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
+                <AlertCircle size={15} className="mt-0.5 shrink-0" />
+                <span>{statusError}</span>
+              </div>
+            )}
+
+            {confirming && (
+              <div className="space-y-3 rounded-xl border border-amber-500/40 bg-slate-900 p-3.5">
+                <p className="text-xs leading-relaxed text-slate-200">
+                  Change status for{' '}
+                  <strong className="text-white">{customer.full_name}</strong>{' '}
+                  from{' '}
+                  <strong className="text-slate-100">{customer.status}</strong>{' '}
+                  to{' '}
+                  <strong className="text-amber-300">{pendingStatus}</strong>?
+                </p>
+
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={updatingStatus}
+                    onClick={handleCancelConfirmation}
+                    className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800 disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={updatingStatus}
+                    onClick={handleConfirm}
+                    className="rounded-lg bg-amber-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {updatingStatus ? 'Updating...' : 'Confirm'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
           <div className="flex justify-end border-t border-slate-800 pt-5">
             <button
+              type="button"
               onClick={() => onEdit(customer)}
-              className="flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-semibold text-slate-950 hover:bg-emerald-400"
+              disabled={updatingStatus}
+              className="flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
             >
               <Pencil size={16} />
               Edit Customer
@@ -406,6 +521,8 @@ export default function Customers() {
   const [modalMode, setModalMode] = useState(null)
   const [selectedCustomer, setSelectedCustomer] = useState(null)
   const [detailsCustomer, setDetailsCustomer] = useState(null)
+  const [updatingStatus, setUpdatingStatus] = useState(false)
+  const [statusError, setStatusError] = useState('')
 
   const loadCustomers = async () => {
     setLoading(true)
@@ -522,30 +639,46 @@ export default function Customers() {
   }
 
   const handleStatusChange = async (customer, status) => {
-    const action = status.toLowerCase()
-
-    const confirmed = window.confirm(
-      `Are you sure you want to ${action} ${customer.full_name}?`
-    )
-
-    if (!confirmed) return
+    if (updatingStatus || status === customer.status) {
+      return false
+    }
 
     setPageError('')
     setSuccessMessage('')
+    setStatusError('')
 
     try {
-      await updateCustomerStatus(customer.id, status)
+      setUpdatingStatus(true)
+      const updatedCustomer = await updateCustomerStatus(customer.id, status)
+      const resolvedCustomer =
+        updatedCustomer && updatedCustomer.id
+          ? updatedCustomer
+          : { ...customer, status }
+
+      setCustomers((prev) =>
+        prev.map((item) =>
+          item.id === customer.id ? resolvedCustomer : item,
+        ),
+      )
+      setDetailsCustomer((prev) =>
+        prev && prev.id === customer.id ? resolvedCustomer : prev,
+      )
       setSuccessMessage(
-        `${customer.full_name} has been marked as ${action}.`
+        `${customer.full_name} status updated from ${customer.status} to ${status}.`,
       )
       await loadCustomers()
+      return true
     } catch (error) {
-      setPageError(getErrorMessage(error))
+      setStatusError(getErrorMessage(error))
+      return false
+    } finally {
+      setUpdatingStatus(false)
     }
   }
 
   return (
-    <div className="min-h-screen space-y-7 bg-slate-950 p-4 text-white sm:p-6 lg:p-8">
+    <AppLayout>
+      <div className="space-y-7">
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
@@ -727,9 +860,6 @@ export default function Customers() {
                       <div className="font-medium text-white">
                         {customer.full_name}
                       </div>
-                      <div className="mt-1 text-xs text-slate-500">
-                        ID: {customer.id?.slice(0, 8) || '—'}
-                      </div>
                     </td>
 
                     <td className="px-6 py-4 text-sm text-slate-300">
@@ -774,21 +904,6 @@ export default function Customers() {
                         >
                           <Pencil size={17} />
                         </button>
-
-                        <select
-                          value={customer.status}
-                          onChange={(event) =>
-                            handleStatusChange(customer, event.target.value)
-                          }
-                          title="Change customer status"
-                          className="max-w-28 rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-xs text-slate-300 outline-none focus:border-emerald-500"
-                        >
-                          {STATUS_OPTIONS.map((status) => (
-                            <option key={status} value={status}>
-                              {status}
-                            </option>
-                          ))}
-                        </select>
                       </div>
                     </td>
                   </tr>
@@ -813,11 +928,25 @@ export default function Customers() {
 
       {detailsCustomer && (
         <CustomerDetails
+          key={detailsCustomer.id}
           customer={detailsCustomer}
-          onClose={() => setDetailsCustomer(null)}
-          onEdit={openEditModal}
+          onClose={() => {
+            if (!updatingStatus) {
+              setStatusError('')
+              setDetailsCustomer(null)
+            }
+          }}
+          onEdit={(customer) => {
+            setStatusError('')
+            openEditModal(customer)
+          }}
+          onStatusUpdate={handleStatusChange}
+          updatingStatus={updatingStatus}
+          statusError={statusError}
+          onClearStatusError={() => setStatusError('')}
         />
       )}
-    </div>
+      </div>
+    </AppLayout>
   )
 }

@@ -9,10 +9,13 @@ from app.models.owner import Owner
 from app.schemas.collection import (
     CollectionBatchCreate,
     CollectionBatchResponse,
+    CompleteCustomerCollectionCreate,
+    CompleteCustomerCollectionResponse,
     CustomerCollectionSubmissionCreate,
     CustomerCollectionSubmissionResponse,
 )
 from app.services.collection_service import (
+    complete_customer_collection,
     create_collection_batch,
     create_customer_submission,
 )
@@ -438,4 +441,42 @@ def get_customer_collection_history_api(
         raise HTTPException(
             status_code=error_status,
             detail=message,
+        )
+
+
+@router.post(
+    "/customers/{customer_id}/complete-collection",
+    response_model=CompleteCustomerCollectionResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def complete_customer_collection_api(
+    customer_id: UUID,
+    request_data: CompleteCustomerCollectionCreate,
+    db: Session = Depends(get_db),
+    current_owner: Owner = Depends(get_current_owner),
+):
+    try:
+        return complete_customer_collection(
+            db=db,
+            customer_id=customer_id,
+            request_data=request_data,
+            submitted_by=current_owner.id,
+        )
+
+    except ValueError as exc:
+        message = str(exc)
+        error_status = (
+            status.HTTP_404_NOT_FOUND
+            if message == "Customer not found."
+            else status.HTTP_409_CONFLICT
+        )
+        raise HTTPException(
+            status_code=error_status,
+            detail=message,
+        )
+
+    except IntegrityError:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Complete customer collection could not be recorded due to a data conflict.",
         )

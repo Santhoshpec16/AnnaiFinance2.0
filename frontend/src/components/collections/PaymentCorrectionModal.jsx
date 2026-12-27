@@ -25,7 +25,7 @@ import {
 
 function getPaymentMethodLabel(method) {
   if (method === 'CASH') return 'Cash'
-  if (method === 'UPI') return 'UPI'
+  if (method === 'UPI') return 'GPay'
   return method || '—'
 }
 
@@ -190,7 +190,7 @@ export default function PaymentCorrectionModal({
         setApiError(
           getCollectionErrorMessage(
             error,
-            'A server error occurred while updating the payment. Please try again.',
+            'Something went wrong while updating the payment. Please try again.',
           ),
         )
       }
@@ -259,7 +259,7 @@ export default function PaymentCorrectionModal({
         setApiError(
           getCollectionErrorMessage(
             error,
-            'A server error occurred while converting the payment to Leave. Please try again.',
+            'Something went wrong while converting the payment to Leave. Please try again.',
           ),
         )
       }
@@ -396,7 +396,7 @@ export default function PaymentCorrectionModal({
                   className="w-full rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none disabled:opacity-50"
                 >
                   <option value="CASH">Cash</option>
-                  <option value="UPI">UPI</option>
+                  <option value="UPI">GPay</option>
                 </select>
               </FormField>
             </div>

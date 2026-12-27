@@ -7,7 +7,7 @@ import {
   CalendarDays,
   CheckCircle2,
   ChevronDown,
-  CircleDollarSign,
+  IndianRupee,
   Eye,
   FileText,
   LoaderCircle,
@@ -19,12 +19,14 @@ import {
 } from 'lucide-react'
 
 import { getCustomers } from '../api/customers'
-import { getAccounts } from '../api/accounts'
+import { getAccounts, getAccountDetails } from '../api/accounts'
+import AppLayout from '../components/layout/AppLayout'
 import AccountCreateModal from '../components/accounts/AccountCreateModal'
 import AccountDetailsModal from '../components/accounts/AccountDetailsModal'
 import { StatusBadge } from '../components/accounts/Modal'
 import {
   formatDate,
+  formatReferenceNumber,
   getErrorMessage,
   normalizeListResponse,
 } from '../utils/accounts'
@@ -218,20 +220,37 @@ export default function Accounts() {
     }).length
   }, [accounts])
 
-  const handleAccountCreated = async () => {
+  const handleAccountCreated = async (createdAccount) => {
     setSuccessMessage('')
     setRefreshWarning('')
 
-    const refreshed = await loadData({ suppressPageError: true })
+    const [refreshed, detailsResult] = await Promise.all([
+      loadData({ suppressPageError: true }),
+      createdAccount?.id
+        ? getAccountDetails(createdAccount.id).catch(() => null)
+        : Promise.resolve(null),
+    ])
+
+    const initialCycle = detailsResult?.current_loan_cycle || null
+    const formattedRef = formatReferenceNumber(
+      initialCycle?.reference_year,
+      initialCycle?.reference_number,
+    )
+    const refNotice =
+      formattedRef !== '—'
+        ? ` Reference No: ${formattedRef}.`
+        : ' Open Account Details to view the generated Reference Number.'
 
     if (!refreshed) {
       setRefreshWarning(
-        'Account was created successfully, but the account directory could not be refreshed. Please refresh the directory.',
+        `Account was created successfully.${refNotice} The account directory could not be refreshed. Please refresh the directory.`,
       )
       return
     }
 
-    setSuccessMessage('Account and initial loan cycle created successfully.')
+    setSuccessMessage(
+      `Account and first loan created successfully.${refNotice}`,
+    )
   }
 
   const handleAccountUpdated = async (options) => loadData(options)
@@ -244,7 +263,8 @@ export default function Accounts() {
     search.trim() !== '' || customerFilter !== 'ALL' || statusFilter !== 'ALL'
 
   return (
-    <div className="min-h-screen space-y-6 bg-slate-950 p-4 pb-8 text-white sm:p-6 lg:p-8">
+    <AppLayout>
+      <div className="space-y-6">
       {/* Page heading */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
@@ -260,7 +280,7 @@ export default function Accounts() {
           </h1>
 
           <p className="mt-2 text-sm text-slate-400">
-            Manage permanent customer accounts and their loan cycle lifecycle.
+            Manage customer accounts and loans.
           </p>
         </div>
 
@@ -378,7 +398,7 @@ export default function Accounts() {
 
       {/* Directory */}
       <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">
-        <div className="flex flex-col justify-between gap-4 border-b border-slate-800 p-5 xl:flex-row xl:items-center">
+        <div className="flex flex-col gap-4 border-b border-slate-800 p-5">
           <div>
             <h2 className="text-lg font-semibold text-white">
               Account directory
@@ -388,8 +408,8 @@ export default function Accounts() {
             </p>
           </div>
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-            <div className="relative min-w-0 sm:w-60">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap lg:flex-nowrap lg:items-center">
+            <div className="relative min-w-0 flex-1 sm:min-w-[220px]">
               <Search
                 size={17}
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
@@ -404,7 +424,7 @@ export default function Accounts() {
               />
             </div>
 
-            <div className="relative min-w-0 sm:w-48">
+            <div className="relative min-w-0 sm:w-48 lg:shrink-0">
               <ArrowDownUp
                 size={15}
                 className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
@@ -581,7 +601,7 @@ export default function Accounts() {
                                 : 'border-emerald-500/20 bg-emerald-500/10'
                             }`}
                           >
-                            <CircleDollarSign
+                            <IndianRupee
                               size={19}
                               className={
                                 isClosed ? 'text-slate-400' : 'text-emerald-400'
@@ -594,10 +614,7 @@ export default function Accounts() {
                               {getAccountName(account, customer)}
                             </p>
                             <p className="mt-0.5 text-xs text-slate-500">
-                              Account #{account.account_number} ·{' '}
-                              <span className="font-mono">
-                                {account.id?.slice(0, 8)}
-                              </span>
+                              Account #{account.account_number}
                             </p>
                           </div>
                         </div>
@@ -667,6 +684,7 @@ export default function Accounts() {
           onUpdated={handleAccountUpdated}
         />
       )}
-    </div>
+      </div>
+    </AppLayout>
   )
 }

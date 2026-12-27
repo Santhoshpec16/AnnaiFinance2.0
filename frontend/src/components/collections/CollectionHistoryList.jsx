@@ -16,7 +16,7 @@ import {
 
 function getPaymentMethodLabel(paymentMethod) {
   if (paymentMethod === 'CASH') return 'Cash'
-  if (paymentMethod === 'UPI') return 'UPI'
+  if (paymentMethod === 'UPI') return 'GPay'
   return paymentMethod || '—'
 }
 
@@ -78,7 +78,7 @@ function CorrectionStatusBadge({ status }) {
             : 'border-slate-700 bg-slate-800 text-slate-300'
       }`}
     >
-      {status || '—'}
+      {isEffective ? 'FINAL' : isSuperseded ? 'REPLACED' : status || '—'}
     </span>
   )
 }
@@ -242,7 +242,7 @@ export default function CollectionHistoryList({
                     </th>
                     <th className="px-4 py-3.5 font-semibold">Recorded At</th>
                     <th className="px-4 py-3.5 font-semibold">Account</th>
-                    <th className="px-4 py-3.5 font-semibold">Cycle</th>
+                    <th className="px-4 py-3.5 font-semibold">Loan</th>
                     <th className="px-4 py-3.5 font-semibold">Activity</th>
                     <th className="px-4 py-3.5 text-right font-semibold">
                       Amount
@@ -297,7 +297,7 @@ export default function CollectionHistoryList({
                         <td className="whitespace-nowrap px-4 py-3.5 text-slate-300">
                           {item.cycle_number !== null &&
                           item.cycle_number !== undefined
-                            ? `Cycle #${item.cycle_number}`
+                            ? `Loan #${item.cycle_number}`
                             : '—'}
                         </td>
                         <td className="px-4 py-3.5">
@@ -427,8 +427,8 @@ export default function CollectionHistoryList({
                         ·{' '}
                         {item.cycle_number !== null &&
                         item.cycle_number !== undefined
-                          ? `Cycle #${item.cycle_number}`
-                          : 'Cycle —'}
+                          ? `Loan #${item.cycle_number}`
+                          : 'Loan —'}
                       </p>
                     </div>
 

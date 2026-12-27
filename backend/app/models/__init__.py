@@ -17,3 +17,4 @@ from app.models.collection_transaction_leave_conversion import (
 from app.models.customer_submission_idempotency import (
     CustomerSubmissionIdempotency,
 )
+from app.models.loan_reference_counter import LoanReferenceCounter

@@ -13,6 +13,7 @@ import CollectionHistoryList from '../components/collections/CollectionHistoryLi
 import HistoryCustomerSelector from '../components/collections/HistoryCustomerSelector'
 import HistoryFilterBar from '../components/collections/HistoryFilterBar'
 import PaymentCorrectionModal from '../components/collections/PaymentCorrectionModal'
+import AppLayout from '../components/layout/AppLayout'
 import { getAccountDetails, getCustomerAccounts } from '../api/accounts'
 import {
   getAccountCollectionHistory,
@@ -736,7 +737,8 @@ export default function PaymentCorrection() {
       : accountDetails?.account?.id || ''
 
   return (
-    <div className="min-h-screen space-y-6 bg-slate-950 p-4 pb-10 text-white sm:p-6 lg:p-8">
+    <AppLayout>
+      <div className="space-y-6">
       {/* Page Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
@@ -766,7 +768,7 @@ export default function PaymentCorrection() {
           </h1>
 
           <p className="mt-1 text-sm text-slate-400">
-            Select an effective payment to correct its amount or convert it into
+            Select a final payment to correct its amount or convert it into
             Leave while preserving audit history.
           </p>
         </div>
@@ -841,7 +843,7 @@ export default function PaymentCorrection() {
             </h2>
             <p className="mt-1.5 text-sm text-slate-400">
               Choose a customer above to inspect recorded payments and correct or
-              convert effective entries.
+              convert payments to leave.
             </p>
           </div>
         </section>
@@ -892,6 +894,7 @@ export default function PaymentCorrection() {
           onClose={() => setActivePaymentItem(null)}
         />
       )}
-    </div>
+      </div>
+    </AppLayout>
   )
 }

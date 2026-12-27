@@ -12,7 +12,11 @@ import {
   X,
 } from 'lucide-react'
 
-import { markCustomerLeave, submitCustomerCollection } from '../../api/collections'
+import {
+  completeCustomerCollection,
+  markCustomerLeave,
+  submitCustomerCollection,
+} from '../../api/collections'
 import {
   buildSubmissionFingerprint,
   createIdempotencyKey,
@@ -30,6 +34,7 @@ import {
 } from '../../utils/collections'
 import CollectionReviewModal from './CollectionReviewModal'
 import CollectionStatusBadge from './CollectionStatusBadge'
+import CompleteCollectionModal from './CompleteCollectionModal'
 import CustomerLeaveModal from './CustomerLeaveModal'
 import LeaveMarkModal from './LeaveMarkModal'
 import LeaveOverrideModal from './LeaveOverrideModal'
@@ -129,7 +134,7 @@ const getRowInlineValidation = (account, draft) => {
 
   // Amount was edited from default, but method wasn't picked yet
   if (modifiedAmount && !methodSelected) {
-    const promptMsg = 'Select CASH or UPI to record this payment.'
+    const promptMsg = 'Select Cash or GPay to record this payment.'
     return {
       inlineError: !draft.amountFocused || draft.amountTouched ? promptMsg : '',
       blockingError: promptMsg,
@@ -183,6 +188,17 @@ export default function DailyCustomerWorkspace({
   const [customerLeaveConflict, setCustomerLeaveConflict] = useState(false)
   const [customerLeaveSuccess, setCustomerLeaveSuccess] = useState('')
   const [customerLeaveWarning, setCustomerLeaveWarning] = useState('')
+  const [completeCollectionModalOpen, setCompleteCollectionModalOpen] =
+    useState(false)
+  const [submittingCompleteCollection, setSubmittingCompleteCollection] =
+    useState(false)
+  const [completeCollectionError, setCompleteCollectionError] = useState('')
+  const [completeCollectionConflict, setCompleteCollectionConflict] =
+    useState(false)
+  const completeCollectionIdempotencyRef = useRef({
+    fingerprint: null,
+    key: null,
+  })
 
   const idempotencyCacheRef = useRef({
     fingerprint: null,
@@ -242,6 +258,25 @@ export default function DailyCustomerWorkspace({
   const customerLeaveDraftConflicts = useMemo(
     () => getCustomerLeaveDraftConflicts(allAccounts, drafts, customerName),
     [allAccounts, drafts, customerName],
+  )
+
+  const eligibleCompleteCollectionAccounts = useMemo(
+    () =>
+      allAccounts.filter((account) => {
+        if (account.daily_status === 'LEAVE' || account.daily_status === 'COLLECTED') {
+          return false
+        }
+        const outstanding = toPaise(account.outstanding_principal)
+        const daily = toPaise(account.daily_collection_amount)
+        return (
+          outstanding !== null &&
+          daily !== null &&
+          outstanding > 0n &&
+          daily > 0n &&
+          daily <= outstanding
+        )
+      }),
+    [allAccounts],
   )
 
   const isBackdated = collectionDate < todayDate
@@ -512,6 +547,94 @@ export default function DailyCustomerWorkspace({
     idempotencyCacheRef.current = { fingerprint: null, key: null }
   }
 
+  const handleConfirmCompleteCollection = async (paymentMethod) => {
+    if (
+      submittingCompleteCollection ||
+      refreshingCustomer ||
+      submitting ||
+      submittingCustomerLeave ||
+      eligibleCompleteCollectionAccounts.length === 0
+    ) {
+      return
+    }
+
+    const fingerprint = `${customerData.customer_id}:${collectionDate}:${paymentMethod}`
+    let idempotencyKey = completeCollectionIdempotencyRef.current.key
+    if (
+      !idempotencyKey ||
+      completeCollectionIdempotencyRef.current.fingerprint !== fingerprint
+    ) {
+      idempotencyKey = createIdempotencyKey()
+      completeCollectionIdempotencyRef.current = {
+        fingerprint,
+        key: idempotencyKey,
+      }
+    }
+
+    setSubmittingCompleteCollection(true)
+    setCompleteCollectionError('')
+    setCompleteCollectionConflict(false)
+
+    try {
+      const response = await completeCustomerCollection(
+        customerData.customer_id,
+        {
+          payment_method: paymentMethod,
+          collection_date: collectionDate,
+          idempotency_key: idempotencyKey,
+        },
+      )
+
+      const methodLabel =
+        response?.payment_method === 'UPI' ? 'GPay' : 'Cash'
+      const count = Number(response?.accounts_collected ?? 0)
+      const amountLabel = formatINR(response?.total_amount)
+      const message = `${amountLabel} collected successfully from ${count} account${
+        count === 1 ? '' : 's'
+      } using ${methodLabel}.`
+
+      setCompleteCollectionModalOpen(false)
+      setCustomerLeaveSuccess(message)
+      setCustomerLeaveWarning('')
+      setRefreshNotices([])
+      setRefreshStatusMessage('')
+      setRefreshCustomerError('')
+      setSubmitConflict(false)
+      setSubmitError('')
+      completeCollectionIdempotencyRef.current = {
+        fingerprint: null,
+        key: null,
+      }
+
+      try {
+        const [nextWorkspaceData, listRefreshed] = await Promise.all([
+          onRefreshCustomerData(),
+          onCustomerLeaveCompleted ? onCustomerLeaveCompleted() : true,
+        ])
+
+        if (nextWorkspaceData?.accounts) {
+          setDrafts(createInitialDrafts(nextWorkspaceData.accounts))
+        }
+
+        if (!nextWorkspaceData || listRefreshed === false) {
+          setCustomerLeaveWarning(
+            'Collection was recorded, but the latest statuses could not be fully refreshed. Please click Refresh.',
+          )
+        }
+      } catch {
+        setCustomerLeaveWarning(
+          'Collection was recorded, but the latest account data could not be loaded. Please click Refresh.',
+        )
+      }
+    } catch (err) {
+      const status = err?.response?.status
+      setCompleteCollectionConflict(status === 409 || status === 404)
+      setCompleteCollectionError(getCollectionErrorMessage(err))
+    } finally {
+      setSubmittingCompleteCollection(false)
+    }
+  }
+
   const handleConfirmCustomerLeave = async (reason) => {
     if (
       submittingCustomerLeave ||
@@ -707,7 +830,29 @@ export default function DailyCustomerWorkspace({
                 <button
                   type="button"
                   disabled={
-                    refreshingCustomer || submitting || submittingCustomerLeave
+                    refreshingCustomer ||
+                    submitting ||
+                    submittingCustomerLeave ||
+                    submittingCompleteCollection
+                  }
+                  onClick={() => {
+                    setCompleteCollectionError('')
+                    setCompleteCollectionConflict(false)
+                    setCompleteCollectionModalOpen(true)
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500 hover:text-slate-950 disabled:opacity-50"
+                >
+                  <CheckCircle2 size={13} />
+                  Mark Customer Full Payment
+                </button>
+
+                <button
+                  type="button"
+                  disabled={
+                    refreshingCustomer ||
+                    submitting ||
+                    submittingCustomerLeave ||
+                    submittingCompleteCollection
                   }
                   onClick={() => {
                     setCustomerLeaveError('')
@@ -723,7 +868,10 @@ export default function DailyCustomerWorkspace({
                 <button
                   type="button"
                   disabled={
-                    refreshingCustomer || submitting || submittingCustomerLeave
+                    refreshingCustomer ||
+                    submitting ||
+                    submittingCustomerLeave ||
+                    submittingCompleteCollection
                   }
                   onClick={() => handleRefreshCustomerData()}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/70 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-slate-800 hover:text-white disabled:opacity-50"
@@ -1140,7 +1288,7 @@ export default function DailyCustomerWorkspace({
                           >
                             <option value="">Select</option>
                             <option value="CASH">CASH</option>
-                            <option value="UPI">UPI</option>
+                            <option value="UPI">GPay</option>
                           </select>
                         )}
                       </td>
@@ -1444,7 +1592,7 @@ export default function DailyCustomerWorkspace({
                             >
                               <option value="">Method: Select</option>
                               <option value="CASH">CASH</option>
-                              <option value="UPI">UPI</option>
+                              <option value="UPI">GPay</option>
                             </select>
                           </div>
                         )}
@@ -1561,7 +1709,7 @@ export default function DailyCustomerWorkspace({
                   </>
                 ) : (
                   <p className="text-xs sm:text-sm text-slate-400">
-                    Select CASH or UPI on an account, or mark Leave to continue.
+                    Select Cash or GPay on an account, or mark Leave to continue.
                   </p>
                 )}
               </div>
@@ -1621,6 +1769,34 @@ export default function DailyCustomerWorkspace({
           }
           onConfirm={handleConfirmLeave}
           onClose={() => setLeaveModalAccount(null)}
+        />
+      )}
+
+      {/* Complete Customer Collection Modal */}
+      {completeCollectionModalOpen && (
+        <CompleteCollectionModal
+          customerName={customerName}
+          collectionDate={collectionDate}
+          eligibleAccounts={eligibleCompleteCollectionAccounts}
+          collectedCount={customerAccountCounts.collectedCount}
+          leaveCount={customerAccountCounts.existingLeaveCount}
+          submitting={submittingCompleteCollection}
+          submitError={completeCollectionError}
+          submitConflict={completeCollectionConflict}
+          refreshingCustomer={refreshingCustomer}
+          onRefreshCustomerData={() => handleRefreshCustomerData()}
+          onPaymentMethodChange={() => {
+            setCompleteCollectionError('')
+            setCompleteCollectionConflict(false)
+          }}
+          onConfirm={handleConfirmCompleteCollection}
+          onClose={() => {
+            if (!submittingCompleteCollection && !refreshingCustomer) {
+              setCompleteCollectionError('')
+              setCompleteCollectionConflict(false)
+              setCompleteCollectionModalOpen(false)
+            }
+          }}
         />
       )}
 
