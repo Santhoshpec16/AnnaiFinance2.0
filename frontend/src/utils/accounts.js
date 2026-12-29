@@ -1,6 +1,6 @@
 const MAX_PG_INT = 2147483647
 const MAX_PRINCIPAL = 9999999999.99
-const MIN_PRINCIPAL = 10000
+const MIN_PRINCIPAL = 5000
 const PRINCIPAL_STEP = 1000
 
 export const getTodayDate = () => {
@@ -345,7 +345,7 @@ export const validateAccountCreateForm = (form, eligibleCustomers = []) => {
   } else if (!preview.principalParsed.valid) {
     fieldErrors.principal_amount = 'Enter a valid numeric principal amount.'
   } else if (preview.principalParsed.value < MIN_PRINCIPAL) {
-    fieldErrors.principal_amount = 'Principal amount must be at least ₹10,000.'
+    fieldErrors.principal_amount = 'Principal amount must be at least ₹5,000.'
   } else if (preview.principalParsed.value > MAX_PRINCIPAL) {
     fieldErrors.principal_amount = 'Principal amount exceeds the maximum allowed limit.'
   } else if (preview.principalParsed.value % PRINCIPAL_STEP !== 0) {

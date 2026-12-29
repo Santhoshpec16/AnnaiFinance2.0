@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 class LoanCycleCreate(BaseModel):
     principal_amount: Decimal = Field(
         ...,
-        ge=Decimal("10000"),
+        ge=Decimal("5000"),
         le=Decimal("9999999999.99"),
         multiple_of=Decimal("1000"),
         max_digits=12,

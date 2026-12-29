@@ -316,13 +316,13 @@ export default function AccountCreateModal({ customers, onClose, onCreated }) {
           <FormField
             label="Principal amount (₹)"
             required
-            hint="Minimum ₹10,000. Must be a multiple of ₹1,000."
+            hint="Minimum ₹5,000. Must be a multiple of ₹1,000."
             error={visibleFieldError('principal_amount')}
           >
             <input
               type="number"
               name="principal_amount"
-              min="10000"
+              min="5000"
               max="9999999999.99"
               step="1000"
               value={form.loan.principal_amount}

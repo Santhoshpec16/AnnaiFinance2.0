@@ -43,7 +43,7 @@ class LoanCycle(Base):
             name="ck_loan_cycles_cycle_number"
         ),
         CheckConstraint(
-            "principal_amount >= 10000",
+            "principal_amount >= 5000",
             name="ck_loan_cycles_minimum_principal"
         ),
         CheckConstraint(
