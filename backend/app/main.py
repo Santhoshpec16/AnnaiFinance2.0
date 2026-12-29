@@ -9,6 +9,9 @@ from app.api.routes import (
     collections,
     dashboard,
     reports,
+    chit_group,
+    chit_account,
+    chit_collection,
 )
 
 
@@ -70,6 +73,24 @@ app.include_router(
 # Operational reports endpoints
 app.include_router(
     reports.router,
+    prefix="/api"
+)
+
+# Chit Fund group management endpoints
+app.include_router(
+    chit_group.router,
+    prefix="/api"
+)
+
+# Chit Fund account management endpoints
+app.include_router(
+    chit_account.router,
+    prefix="/api"
+)
+
+# Chit Fund collection & payment history endpoints
+app.include_router(
+    chit_collection.router,
     prefix="/api"
 )
 

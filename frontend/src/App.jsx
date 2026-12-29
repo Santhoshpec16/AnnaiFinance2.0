@@ -11,6 +11,7 @@ import Owners from './pages/Owners'
 import Customers from './pages/Customers'
 import Accounts from './pages/Accounts'
 import Collections from './pages/Collections'
+import ChitFund from './pages/ChitFund'
 import DailyCollection from './pages/DailyCollection'
 import CollectionHistory from './pages/CollectionHistory'
 import PaymentCorrection from './pages/PaymentCorrection'
@@ -48,6 +49,7 @@ function AppRoutes() {
         <Route path="/customers" element={<Customers />} />
         <Route path="/accounts" element={<Accounts />} />
         <Route path="/collections" element={<Collections />} />
+        <Route path="/chit" element={<ChitFund />} />
         <Route path="/collections/daily" element={<DailyCollection />} />
         <Route path="/collections/history" element={<CollectionHistory />} />
         <Route path="/collections/corrections" element={<PaymentCorrection />} />

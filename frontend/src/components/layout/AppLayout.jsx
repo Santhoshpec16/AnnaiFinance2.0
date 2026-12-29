@@ -6,6 +6,7 @@ import {
   CalendarX2,
   ChartNoAxesCombined,
   ClipboardList,
+  Coins,
   Layers,
   LayoutDashboard,
   LogOut,
@@ -24,6 +25,7 @@ const MAIN_NAV = [
   { label: 'Customers', path: '/customers', icon: Users },
   { label: 'Accounts', path: '/accounts', icon: Layers },
   { label: 'Collections', path: '/collections', icon: Wallet },
+  { label: 'Chit Fund', path: '/chit', icon: Coins },
   { label: 'Owners', path: '/owners', icon: ShieldCheck },
 ]
 

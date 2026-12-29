@@ -18,3 +18,9 @@ from app.models.customer_submission_idempotency import (
     CustomerSubmissionIdempotency,
 )
 from app.models.loan_reference_counter import LoanReferenceCounter
+from app.models.chit_group import ChitGroup
+from app.models.chit_account import ChitAccount
+from app.models.chit_auction import ChitAuction
+from app.models.chit_period import ChitPeriod
+from app.models.chit_collection import ChitCollection
+from app.models.chit_daily_status import ChitDailyStatus
